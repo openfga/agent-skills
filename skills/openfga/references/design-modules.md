@@ -21,7 +21,7 @@ contents:
 
 ## Module Definition
 
-Modules are stored in `.fga.` files and start with the `module` keyword
+Modules are stored in `.fga` files and start with the `module` keyword
 
 **core.fga**
 ```dsl.openfga
@@ -78,17 +78,24 @@ tuples:
   - user: user:anne
     relation: admin
     object: organization:openfga
-  - user: user:anne
-    relation: admin
-    object: project:openfga
+  - user: user:beth
+    relation: member
+    object: organization:openfga
+  - user: organization:openfga
+    relation: organization
+    object: space:handbook
 tests:
-  - name: Members can view projects
+  - name: Admins can create spaces and members can view pages
     check:
       - user: user:anne
         object: organization:openfga
         assertions:
           admin: true
-          member: true
+          member: false
           can_create_space: true
+      - user: user:beth
+        object: space:handbook
+        assertions:
+          can_view_pages: true
 ```
 

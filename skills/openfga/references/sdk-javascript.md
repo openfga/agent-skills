@@ -17,7 +17,7 @@ npm install @openfga/sdk
 **Basic setup:**
 
 ```typescript
-const { OpenFgaClient } = require('@openfga/sdk');
+import { OpenFgaClient } from '@openfga/sdk';
 
 const fgaClient = new OpenFgaClient({
   apiUrl: process.env.FGA_API_URL,
@@ -29,7 +29,7 @@ const fgaClient = new OpenFgaClient({
 **With API Token:**
 
 ```typescript
-const { OpenFgaClient, CredentialsMethod } = require('@openfga/sdk');
+import { OpenFgaClient, CredentialsMethod } from '@openfga/sdk';
 
 const fgaClient = new OpenFgaClient({
   apiUrl: process.env.FGA_API_URL,
@@ -66,10 +66,10 @@ const fgaClient = new OpenFgaClient({
 **From JSON file:**
 
 ```typescript
-const fs = require('fs');
+import { readFileSync } from 'node:fs';
 
 // Read and parse JSON model
-const modelJson = JSON.parse(fs.readFileSync('model.json', 'utf8'));
+const modelJson = JSON.parse(readFileSync('model.json', 'utf8'));
 
 const { authorization_model_id } = await fgaClient.writeAuthorizationModel(modelJson);
 ```
@@ -83,11 +83,11 @@ npm install @openfga/syntax-transformer
 ```
 
 ```typescript
-const fs = require('fs');
-const { transformer } = require('@openfga/syntax-transformer');
+import { readFileSync } from 'node:fs';
+import { transformer } from '@openfga/syntax-transformer';
 
 // Read DSL file and transform to JSON
-const dslContent = fs.readFileSync('model.fga', 'utf8');
+const dslContent = readFileSync('model.fga', 'utf8');
 const modelJson = transformer.transformDSLToJSON(dslContent);
 
 const { authorization_model_id } = await fgaClient.writeAuthorizationModel(
@@ -99,7 +99,7 @@ const { authorization_model_id } = await fgaClient.writeAuthorizationModel(
 
 ```bash
 # Convert DSL to JSON using the FGA CLI
-fga model transform --input model.fga --output model.json
+fga model transform --file model.fga --output-format json > model.json
 ```
 
 Then load the JSON file as shown above.
@@ -208,8 +208,10 @@ const response = await fgaClient.write({
 
 ### Handle Write Conflicts
 
+> Note: Conflict options require OpenFGA [v1.10.0](https://github.com/openfga/openfga/releases/tag/v1.10.0) or later.
+
 ```typescript
-const { ClientWriteRequestOnDuplicateWrites } = require('@openfga/sdk');
+import { ClientWriteRequestOnDuplicateWrites } from '@openfga/sdk';
 
 await fgaClient.write({
   writes: [{ user: "user:anne", relation: "writer", object: "document:budget" }],

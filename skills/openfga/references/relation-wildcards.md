@@ -27,7 +27,9 @@ All users can view the public-readme document.
 **Correct usage scenarios:**
 - Public documentation
 - Shared resources everyone should access
-- Anonymous/guest access patterns
+- Access for every identity of a user type (`user:*` matches any `user:<id>`)
+
+`user:*` does not authenticate anyone. To give unauthenticated visitors access, your application must still represent them with a user identifier (for example, `user:anonymous`) when it calls Check.
 
 **Incorrect usage (avoid):**
 

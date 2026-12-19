@@ -130,10 +130,19 @@ response, err := fgaClient.StreamedListObjects(context.Background()).
         Type:     "document",
     }).
     Execute()
+if err != nil {
+    log.Fatal(err)
+}
 defer response.Close()
 
+var objects []string
 for obj := range response.Objects {
     objects = append(objects, obj.Object)
+}
+
+// Check for errors that occurred while streaming
+if err := <-response.Errors; err != nil {
+    log.Fatal(err)
 }
 ```
 
@@ -196,8 +205,11 @@ data, err := fgaClient.Write(context.Background()).
 
 ```go
 import (
+    "context"
     "encoding/json"
+    "log"
     "os"
+
     openfga "github.com/openfga/go-sdk"
 )
 
@@ -217,6 +229,10 @@ if err := json.Unmarshal(jsonContent, &body); err != nil {
 response, err := fgaClient.WriteAuthorizationModel(context.Background()).
     Body(body).
     Execute()
+if err != nil {
+    log.Fatal(err)
+}
+// response.AuthorizationModelId contains the new model ID
 ```
 
 **From DSL (.fga) file:**
@@ -229,10 +245,13 @@ go get github.com/openfga/language/pkg/go/transformer
 
 ```go
 import (
+    "context"
     "encoding/json"
+    "log"
     "os"
-    "github.com/openfga/language/pkg/go/transformer"
+
     openfga "github.com/openfga/go-sdk"
+    "github.com/openfga/language/pkg/go/transformer"
 )
 
 // Read DSL file
@@ -257,6 +276,10 @@ if err := json.Unmarshal([]byte(jsonModel), &body); err != nil {
 response, err := fgaClient.WriteAuthorizationModel(context.Background()).
     Body(body).
     Execute()
+if err != nil {
+    log.Fatal(err)
+}
+// response.AuthorizationModelId contains the new model ID
 ```
 
 ### Contextual Tuples

@@ -4,7 +4,9 @@ title: Schema Version
 
 ## Schema Version
 
-Always use schema version 1.1 to access all OpenFGA features.
+Always declare `schema 1.1` in single-file models to access all OpenFGA features.
+
+Modular models are different: the `fga.mod` manifest declares `schema: '1.2'`, and the individual module files start with `module <name>` instead of a `model` block. Only use modular models when you are asked to modularize the model.
 
 **Incorrect (missing schema version):**
 

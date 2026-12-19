@@ -18,6 +18,7 @@ pip install openfga_sdk
 
 ```python
 from openfga_sdk import ClientConfiguration, OpenFgaClient
+from openfga_sdk.client.models import ClientCheckRequest
 
 async def main():
     configuration = ClientConfiguration(
@@ -26,6 +27,11 @@ async def main():
         authorization_model_id="YOUR_MODEL_ID"
     )
     async with OpenFgaClient(configuration) as fga_client:
+        body = ClientCheckRequest(
+            user="user:anne",
+            relation="viewer",
+            object="document:roadmap",
+        )
         result = await fga_client.check(body)
         return result
 ```
@@ -34,6 +40,7 @@ async def main():
 
 ```python
 from openfga_sdk.client import ClientConfiguration
+from openfga_sdk.client.models import ClientCheckRequest
 from openfga_sdk.sync import OpenFgaClient
 
 def main():
@@ -42,6 +49,11 @@ def main():
         store_id="YOUR_STORE_ID"
     )
     with OpenFgaClient(configuration) as fga_client:
+        body = ClientCheckRequest(
+            user="user:anne",
+            relation="viewer",
+            object="document:roadmap",
+        )
         result = fga_client.check(body)
         return result
 ```
@@ -108,7 +120,7 @@ The Python SDK does not include a built-in DSL parser. Convert DSL files to JSON
 
 ```bash
 # Convert DSL to JSON using the FGA CLI
-fga model transform --input model.fga --output model.json
+fga model transform --file model.fga --output-format json > model.json
 ```
 
 Then load the JSON file as shown above.
@@ -274,6 +286,8 @@ response = await fga_client.write(body, options)
 
 ### Handle Write Conflicts
 
+> Note: Conflict options require OpenFGA [v1.10.0](https://github.com/openfga/openfga/releases/tag/v1.10.0) or later.
+
 ```python
 from openfga_sdk.client.models.write_conflict_opts import (
     ConflictOptions,
@@ -308,7 +322,14 @@ config = ClientConfiguration(
 ### Error Handling
 
 ```python
+from openfga_sdk.client.models import ClientCheckRequest
 from openfga_sdk.exceptions import ApiException
+
+request = ClientCheckRequest(
+    user="user:anne",
+    relation="viewer",
+    object="document:roadmap",
+)
 
 try:
     await fga_client.check(request)
