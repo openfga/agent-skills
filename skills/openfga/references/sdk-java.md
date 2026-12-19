@@ -103,14 +103,14 @@ Use the `openfga-language` package to transform DSL to JSON.
 <dependency>
     <groupId>dev.openfga</groupId>
     <artifactId>openfga-language</artifactId>
-    <version>0.2.0</version>
+    <version>0.2.1</version>
 </dependency>
 ```
 
 **Gradle:**
 
 ```groovy
-implementation 'dev.openfga:openfga-language:0.2.0'
+implementation 'dev.openfga:openfga-language:0.2.1'
 ```
 
 **Transform DSL to JSON:**
@@ -157,7 +157,7 @@ try {
 
 ```bash
 # Convert DSL to JSON using the FGA CLI
-fga model transform --input model.fga --output model.json
+fga model transform --file model.fga --output-format json > model.json
 ```
 
 Then load the JSON file as shown above.
@@ -295,6 +295,8 @@ var response = fgaClient.write(request, options).get();
 ```
 
 ### Handle Write Conflicts
+
+> Note: Conflict options require OpenFGA [v1.10.0](https://github.com/openfga/openfga/releases/tag/v1.10.0) or later.
 
 ```java
 import dev.openfga.sdk.api.model.WriteRequestWrites;

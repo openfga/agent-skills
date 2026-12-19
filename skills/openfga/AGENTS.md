@@ -2,7 +2,7 @@
 
 **Version 1.0.0**
 OpenFGA Community
-April 2026
+December 2026
 
 > **Note:**
 > This document is mainly for agents and LLMs to follow when authoring,
@@ -216,7 +216,9 @@ This separation enables efficient permission evaluation and decouples core logic
 
 ### 1.5 Schema Version
 
-Always use schema version 1.1 to access all OpenFGA features.
+Always declare `schema 1.1` in single-file models to access all OpenFGA features.
+
+Modular models are different: the `fga.mod` manifest declares `schema: '1.2'`, and the individual module files start with `module <name>` instead of a `model` block. Only use modular models when you are asked to modularize the model.
 
 **Incorrect (missing schema version):**
 
@@ -650,7 +652,9 @@ All users can view the public-readme document.
 **Correct usage scenarios:**
 - Public documentation
 - Shared resources everyone should access
-- Anonymous/guest access patterns
+- Access for every identity of a user type (`user:*` matches any `user:<id>`)
+
+`user:*` does not authenticate anyone. To give unauthenticated visitors access, your application must still represent them with a user identifier (for example, `user:anonymous`) when it calls Check.
 
 **Incorrect usage (avoid):**
 
@@ -992,8 +996,14 @@ This applies to any permission, not just `can_edit`. Common examples include `ca
 **More verbose than necessary:**
 
 ```dsl.openfga
+type organization
+  relations
+    define admin: [user]
+    define campaign_manager: [user]
+
 type campaign
   relations
+    define organization: [organization]
     define owner: [user]
     define org_campaign_manager: campaign_manager from organization
     define org_admin: admin from organization
@@ -1014,8 +1024,14 @@ type ad_group
   **More succinct (`can_edit` example):**
 
 ```dsl.openfga
+type organization
+  relations
+    define admin: [user]
+    define campaign_manager: [user]
+
 type campaign
   relations
+    define organization: [organization]
     define owner: [user]
     define org_campaign_manager: campaign_manager from organization
     define org_admin: admin from organization
@@ -1466,7 +1482,7 @@ contents:
 
 ## Module Definition
 
-Modules are stored in `.fga.` files and start with the `module` keyword
+Modules are stored in `.fga` files and start with the `module` keyword
 
 **core.fga**
 ```dsl.openfga
@@ -1523,18 +1539,25 @@ tuples:
   - user: user:anne
     relation: admin
     object: organization:openfga
-  - user: user:anne
-    relation: admin
-    object: project:openfga
+  - user: user:beth
+    relation: member
+    object: organization:openfga
+  - user: organization:openfga
+    relation: organization
+    object: space:handbook
 tests:
-  - name: Members can view projects
+  - name: Admins can create spaces and members can view pages
     check:
       - user: user:anne
         object: organization:openfga
         assertions:
           admin: true
-          member: true
+          member: false
           can_create_space: true
+      - user: user:beth
+        object: space:handbook
+        assertions:
+          can_view_pages: true
 ```
 
 ---
@@ -1569,13 +1592,13 @@ type project
 **Setting up a static role:**
 
 ```yaml
-# 1. Define role permissions
+# Assign static roles
 - user: user:anne
   relation: admin
   object: organization:acme
 
 - user: user:bob
-  relation: admin
+  relation: editor
   object: project:website
 ```
 
@@ -1757,7 +1780,7 @@ type project
 **Example:** End-users can create a billing admin or HR admin role
 
 **Choose Role Assignments when:**
-- You need to let end-users define their own roles at the organization level
+- You need to let end-users define their own roles at the resource level (e.g., per project or per team)
 - Different users need the same role on different resources
 - Per-project or per-team role membership varies
 - Fine-grained resource-level control is required
@@ -2394,10 +2417,10 @@ fga model test --tests store.fga.yaml
 
 ```bash
 # DSL to JSON
-fga model transform --input model.fga --output model.json
+fga model transform --file model.fga --output-format json > model.json
 
 # JSON to DSL
-fga model transform --input model.json --output model.fga
+fga model transform --file model.json --output-format fga > model.fga
 ```
 
 **Example test run:**
@@ -2506,7 +2529,7 @@ npm install @openfga/sdk
 **Basic setup:**
 
 ```typescript
-const { OpenFgaClient } = require('@openfga/sdk');
+import { OpenFgaClient } from '@openfga/sdk';
 
 const fgaClient = new OpenFgaClient({
   apiUrl: process.env.FGA_API_URL,
@@ -2518,7 +2541,7 @@ const fgaClient = new OpenFgaClient({
 **With API Token:**
 
 ```typescript
-const { OpenFgaClient, CredentialsMethod } = require('@openfga/sdk');
+import { OpenFgaClient, CredentialsMethod } from '@openfga/sdk';
 
 const fgaClient = new OpenFgaClient({
   apiUrl: process.env.FGA_API_URL,
@@ -2555,10 +2578,10 @@ const fgaClient = new OpenFgaClient({
 **From JSON file:**
 
 ```typescript
-const fs = require('fs');
+import { readFileSync } from 'node:fs';
 
 // Read and parse JSON model
-const modelJson = JSON.parse(fs.readFileSync('model.json', 'utf8'));
+const modelJson = JSON.parse(readFileSync('model.json', 'utf8'));
 
 const { authorization_model_id } = await fgaClient.writeAuthorizationModel(modelJson);
 ```
@@ -2572,11 +2595,11 @@ npm install @openfga/syntax-transformer
 ```
 
 ```typescript
-const fs = require('fs');
-const { transformer } = require('@openfga/syntax-transformer');
+import { readFileSync } from 'node:fs';
+import { transformer } from '@openfga/syntax-transformer';
 
 // Read DSL file and transform to JSON
-const dslContent = fs.readFileSync('model.fga', 'utf8');
+const dslContent = readFileSync('model.fga', 'utf8');
 const modelJson = transformer.transformDSLToJSON(dslContent);
 
 const { authorization_model_id } = await fgaClient.writeAuthorizationModel(
@@ -2588,7 +2611,7 @@ const { authorization_model_id } = await fgaClient.writeAuthorizationModel(
 
 ```bash
 # Convert DSL to JSON using the FGA CLI
-fga model transform --input model.fga --output model.json
+fga model transform --file model.fga --output-format json > model.json
 ```
 
 Then load the JSON file as shown above.
@@ -2697,8 +2720,10 @@ const response = await fgaClient.write({
 
 ### Handle Write Conflicts
 
+> Note: Conflict options require OpenFGA [v1.10.0](https://github.com/openfga/openfga/releases/tag/v1.10.0) or later.
+
 ```typescript
-const { ClientWriteRequestOnDuplicateWrites } = require('@openfga/sdk');
+import { ClientWriteRequestOnDuplicateWrites } from '@openfga/sdk';
 
 await fgaClient.write({
   writes: [{ user: "user:anne", relation: "writer", object: "document:budget" }],
@@ -2857,10 +2882,19 @@ response, err := fgaClient.StreamedListObjects(context.Background()).
         Type:     "document",
     }).
     Execute()
+if err != nil {
+    log.Fatal(err)
+}
 defer response.Close()
 
+var objects []string
 for obj := range response.Objects {
     objects = append(objects, obj.Object)
+}
+
+// Check for errors that occurred while streaming
+if err := <-response.Errors; err != nil {
+    log.Fatal(err)
 }
 ```
 
@@ -2923,8 +2957,11 @@ data, err := fgaClient.Write(context.Background()).
 
 ```go
 import (
+    "context"
     "encoding/json"
+    "log"
     "os"
+
     openfga "github.com/openfga/go-sdk"
 )
 
@@ -2944,6 +2981,10 @@ if err := json.Unmarshal(jsonContent, &body); err != nil {
 response, err := fgaClient.WriteAuthorizationModel(context.Background()).
     Body(body).
     Execute()
+if err != nil {
+    log.Fatal(err)
+}
+// response.AuthorizationModelId contains the new model ID
 ```
 
 **From DSL (.fga) file:**
@@ -2956,10 +2997,13 @@ go get github.com/openfga/language/pkg/go/transformer
 
 ```go
 import (
+    "context"
     "encoding/json"
+    "log"
     "os"
-    "github.com/openfga/language/pkg/go/transformer"
+
     openfga "github.com/openfga/go-sdk"
+    "github.com/openfga/language/pkg/go/transformer"
 )
 
 // Read DSL file
@@ -2984,6 +3028,10 @@ if err := json.Unmarshal([]byte(jsonModel), &body); err != nil {
 response, err := fgaClient.WriteAuthorizationModel(context.Background()).
     Body(body).
     Execute()
+if err != nil {
+    log.Fatal(err)
+}
+// response.AuthorizationModelId contains the new model ID
 ```
 
 ### Contextual Tuples
@@ -3036,6 +3084,7 @@ pip install openfga_sdk
 
 ```python
 from openfga_sdk import ClientConfiguration, OpenFgaClient
+from openfga_sdk.client.models import ClientCheckRequest
 
 async def main():
     configuration = ClientConfiguration(
@@ -3044,6 +3093,11 @@ async def main():
         authorization_model_id="YOUR_MODEL_ID"
     )
     async with OpenFgaClient(configuration) as fga_client:
+        body = ClientCheckRequest(
+            user="user:anne",
+            relation="viewer",
+            object="document:roadmap",
+        )
         result = await fga_client.check(body)
         return result
 ```
@@ -3052,6 +3106,7 @@ async def main():
 
 ```python
 from openfga_sdk.client import ClientConfiguration
+from openfga_sdk.client.models import ClientCheckRequest
 from openfga_sdk.sync import OpenFgaClient
 
 def main():
@@ -3060,6 +3115,11 @@ def main():
         store_id="YOUR_STORE_ID"
     )
     with OpenFgaClient(configuration) as fga_client:
+        body = ClientCheckRequest(
+            user="user:anne",
+            relation="viewer",
+            object="document:roadmap",
+        )
         result = fga_client.check(body)
         return result
 ```
@@ -3126,7 +3186,7 @@ The Python SDK does not include a built-in DSL parser. Convert DSL files to JSON
 
 ```bash
 # Convert DSL to JSON using the FGA CLI
-fga model transform --input model.fga --output model.json
+fga model transform --file model.fga --output-format json > model.json
 ```
 
 Then load the JSON file as shown above.
@@ -3292,6 +3352,8 @@ response = await fga_client.write(body, options)
 
 ### Handle Write Conflicts
 
+> Note: Conflict options require OpenFGA [v1.10.0](https://github.com/openfga/openfga/releases/tag/v1.10.0) or later.
+
 ```python
 from openfga_sdk.client.models.write_conflict_opts import (
     ConflictOptions,
@@ -3326,7 +3388,14 @@ config = ClientConfiguration(
 ### Error Handling
 
 ```python
+from openfga_sdk.client.models import ClientCheckRequest
 from openfga_sdk.exceptions import ApiException
+
+request = ClientCheckRequest(
+    user="user:anne",
+    relation="viewer",
+    object="document:roadmap",
+)
 
 try:
     await fga_client.check(request)
@@ -3447,14 +3516,14 @@ Use the `openfga-language` package to transform DSL to JSON.
 <dependency>
     <groupId>dev.openfga</groupId>
     <artifactId>openfga-language</artifactId>
-    <version>0.2.0</version>
+    <version>0.2.1</version>
 </dependency>
 ```
 
 **Gradle:**
 
 ```groovy
-implementation 'dev.openfga:openfga-language:0.2.0'
+implementation 'dev.openfga:openfga-language:0.2.1'
 ```
 
 **Transform DSL to JSON:**
@@ -3501,7 +3570,7 @@ try {
 
 ```bash
 # Convert DSL to JSON using the FGA CLI
-fga model transform --input model.fga --output model.json
+fga model transform --file model.fga --output-format json > model.json
 ```
 
 Then load the JSON file as shown above.
@@ -3639,6 +3708,8 @@ var response = fgaClient.write(request, options).get();
 ```
 
 ### Handle Write Conflicts
+
+> Note: Conflict options require OpenFGA [v1.10.0](https://github.com/openfga/openfga/releases/tag/v1.10.0) or later.
 
 ```java
 import dev.openfga.sdk.api.model.WriteRequestWrites;
@@ -3781,7 +3852,7 @@ The .NET SDK does not include a built-in DSL parser. Convert DSL files to JSON u
 
 ```bash
 # Convert DSL to JSON using the FGA CLI
-fga model transform --input model.fga --output model.json
+fga model transform --file model.fga --output-format json > model.json
 ```
 
 Then load the JSON file as shown above.
@@ -3934,6 +4005,8 @@ var response = await fgaClient.Write(body, options);
 ```
 
 ### Handle Write Conflicts
+
+> Note: Conflict options require OpenFGA [v1.10.0](https://github.com/openfga/openfga/releases/tag/v1.10.0) or later.
 
 ```csharp
 var options = new ClientWriteOptions {

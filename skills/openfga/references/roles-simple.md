@@ -29,13 +29,13 @@ type project
 **Setting up a static role:**
 
 ```yaml
-# 1. Define role permissions
+# Assign static roles
 - user: user:anne
   relation: admin
   object: organization:acme
 
 - user: user:bob
-  relation: admin
+  relation: editor
   object: project:website
 ```
 
